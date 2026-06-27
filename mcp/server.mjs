@@ -14,7 +14,9 @@ const API_KEY = process.env.KEYWORDS_EVERYWHERE_API_KEY || "";
 // - get_domain_traffic_metrics / get_url_traffic_metrics: 2 credits per domain/url.
 // - get_domain_backlinks / get_page_backlinks: 1 credit per backlink.
 // - account/credits, countries, currencies: no credits.
-// - related/PASF/domain/url/traffic/backlink endpoints require a Gold or Platinum plan per the docs.
+// - Since June 2025 every API method works on all paid plans (Bronze/Silver/Gold/Platinum).
+//   Plan affects result caps: domain/URL keyword pulls return up to 1k (Bronze), 2k (Silver),
+//   5k (Gold), 10k (Platinum). A 402 means insufficient credits or an inactive subscription.
 
 const MAX_KEYWORDS_PER_CALL = 100; // get_keyword_data hard limit
 const MAX_ENRICH = 200; // safety cap on how many ideas a composite will price with get_keyword_data
@@ -27,7 +29,7 @@ const JsonRpcError = {
 const SCORING_NOTES = [
   "opportunityScore and growthSignal are heuristics computed by this plugin, not Keywords Everywhere fields.",
   "Competition is the Google Ads advertiser-competition metric (0-1), not organic ranking difficulty.",
-  "Related/PASF/domain/URL/traffic/backlink endpoints require a Gold or Platinum plan; calls return a clear error otherwise.",
+  "All API methods work on any paid plan (since June 2025); domain/URL keyword result counts are capped by plan (Silver returns up to the top 2,000).",
   "Treat results as research leads; validate with customer conversations and SERP review before committing.",
 ];
 
@@ -77,7 +79,7 @@ const tools = [
   {
     name: "ke_get_related_keywords",
     title: "Get Related Keywords",
-    description: "Fetch related keyword ideas (plain strings) for a seed keyword. Consumes 2 credits per result. Set enrich:true to also fetch metrics (extra ~1 credit each). Requires Gold/Platinum.",
+    description: "Fetch related keyword ideas (plain strings) for a seed keyword. Consumes 2 credits per result. Set enrich:true to also fetch metrics (extra ~1 credit each).",
     inputSchema: {
       type: "object",
       properties: {
@@ -97,7 +99,7 @@ const tools = [
   {
     name: "ke_get_pasf_keywords",
     title: "Get People Also Search For Keywords",
-    description: "Fetch People Also Search For keyword ideas (plain strings) for a seed keyword. Consumes 2 credits per result. Set enrich:true to also fetch metrics. Requires Gold/Platinum.",
+    description: "Fetch People Also Search For keyword ideas (plain strings) for a seed keyword. Consumes 2 credits per result. Set enrich:true to also fetch metrics.",
     inputSchema: {
       type: "object",
       properties: {
@@ -119,7 +121,7 @@ const tools = [
   {
     name: "ke_get_domain_keywords",
     title: "Get Domain Keywords",
-    description: "Get the keywords a domain ranks for, with estimated monthly traffic and SERP position. Consumes 2 credits per result. Requires Gold/Platinum.",
+    description: "Get the keywords a domain ranks for, with estimated monthly traffic and SERP position. Consumes 2 credits per result.",
     inputSchema: {
       type: "object",
       properties: {
@@ -136,7 +138,7 @@ const tools = [
   {
     name: "ke_get_url_keywords",
     title: "Get URL Keywords",
-    description: "Get the keywords a specific URL ranks for, with estimated monthly traffic and SERP position. Consumes 2 credits per result. Requires Gold/Platinum.",
+    description: "Get the keywords a specific URL ranks for, with estimated monthly traffic and SERP position. Consumes 2 credits per result.",
     inputSchema: {
       type: "object",
       properties: {
@@ -153,7 +155,7 @@ const tools = [
   {
     name: "ke_get_domain_traffic",
     title: "Get Domain Traffic Metrics",
-    description: "Get estimated monthly traffic and total ranking keywords for up to 100 domains. Consumes 2 credits per domain. Requires Gold/Platinum.",
+    description: "Get estimated monthly traffic and total ranking keywords for up to 100 domains. Consumes 2 credits per domain.",
     inputSchema: {
       type: "object",
       properties: {
@@ -169,7 +171,7 @@ const tools = [
   {
     name: "ke_get_url_traffic",
     title: "Get URL Traffic Metrics",
-    description: "Get estimated monthly traffic and total ranking keywords for up to 100 URLs. Consumes 2 credits per URL. Requires Gold/Platinum.",
+    description: "Get estimated monthly traffic and total ranking keywords for up to 100 URLs. Consumes 2 credits per URL.",
     inputSchema: {
       type: "object",
       properties: {
@@ -185,7 +187,7 @@ const tools = [
   {
     name: "ke_get_domain_backlinks",
     title: "Get Domain Backlinks",
-    description: "Get top backlinks (anchor text + source) for a domain. Consumes 1 credit per backlink. Requires Gold/Platinum.",
+    description: "Get top backlinks (anchor text + source) for a domain. Consumes 1 credit per backlink.",
     inputSchema: {
       type: "object",
       properties: {
@@ -201,7 +203,7 @@ const tools = [
   {
     name: "ke_get_page_backlinks",
     title: "Get Page Backlinks",
-    description: "Get top backlinks (anchor text + source) for a single page/URL. Consumes 1 credit per backlink. Requires Gold/Platinum.",
+    description: "Get top backlinks (anchor text + source) for a single page/URL. Consumes 1 credit per backlink.",
     inputSchema: {
       type: "object",
       properties: {
@@ -219,7 +221,7 @@ const tools = [
   {
     name: "ke_discover_niche_opportunities",
     title: "Discover Niche Opportunities",
-    description: "Expand seeds via related + PASF, fetch real metrics via get_keyword_data, then score and cluster the results into niche/business opportunity angles. Requires Gold/Platinum.",
+    description: "Expand seeds via related + PASF, fetch real metrics via get_keyword_data, then score and cluster the results into niche/business opportunity angles.",
     inputSchema: {
       type: "object",
       properties: {
@@ -261,7 +263,7 @@ const tools = [
   {
     name: "ke_build_content_clusters",
     title: "Build Content Clusters",
-    description: "Expand seeds via related + PASF, fetch real metrics, and group keyword opportunities into content/SEO clusters (pillar + supporting topics). Requires Gold/Platinum.",
+    description: "Expand seeds via related + PASF, fetch real metrics, and group keyword opportunities into content/SEO clusters (pillar + supporting topics).",
     inputSchema: {
       type: "object",
       properties: {
@@ -281,7 +283,7 @@ const tools = [
   {
     name: "ke_analyze_competitor",
     title: "Analyze Competitor Domain",
-    description: "Competitor teardown: pull the keywords a domain ranks for (traffic + SERP position), classify intent, and cluster them to expose buyer-intent terms and content gaps. Set enrich:true to add volume/CPC/competition. Requires Gold/Platinum.",
+    description: "Competitor teardown: pull the keywords a domain ranks for (traffic + SERP position), classify intent, and cluster them to expose buyer-intent terms and content gaps. Set enrich:true to add volume/CPC/competition.",
     inputSchema: {
       type: "object",
       properties: {
@@ -427,7 +429,7 @@ async function parseResponse(response) {
     const desc = payload?.description ? ` ${payload.description}` : "";
     let hint = "";
     if (response.status === 401) hint = " Check that KEYWORDS_EVERYWHERE_API_KEY is set and valid.";
-    else if (response.status === 402) hint = " This needs available credits and, for related/PASF/domain/URL/traffic/backlink endpoints, a Gold or Platinum plan.";
+    else if (response.status === 402) hint = " This usually means insufficient credits or an inactive subscription (all API methods work on any paid plan since June 2025).";
     else if (response.status === 429) hint = " Rate limited — try again shortly.";
     throw new Error(`Keywords Everywhere API error (${response.status}): ${base}${desc}${hint}`);
   }

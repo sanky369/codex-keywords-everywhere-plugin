@@ -60,7 +60,7 @@ Classify every meaningful keyword by **intent** (the tools label these as `comme
 
 **How metrics get attached (important):** related/PASF and domain/URL keyword endpoints return keyword *ideas* (domain/URL also add traffic + SERP position) — **not** volume/CPC/competition. The composite tools (`discover_niche`, `content_clusters`) run a two-step pipeline automatically: expand seeds → then price the deduped ideas via `get_keyword_data`. That second step is why their cost includes `+ maxKeywords`. Prefer the composite tools over hand-stitching `related`/`pasf`/`metrics`, which costs more and repeats work the server already does.
 
-**Plan note:** every endpoint except keyword metrics and the free read-only tools requires a **Gold or Platinum** Keywords Everywhere plan. If the account can't access one, the tool returns a clear `402` — surface that to the user rather than retrying.
+**Plan note:** all API methods work on any paid plan (since June 2025) — no Gold/Platinum gating. Plan only caps domain/URL keyword pulls (top 1k Bronze / 2k Silver / 5k Gold / 10k Platinum). A `402` means insufficient credits or an inactive subscription — surface it to the user rather than retrying.
 
 ## Credit guardrails (non-negotiable)
 

@@ -42,7 +42,7 @@ Per the Keywords Everywhere API documentation:
 - **Domain / Page Backlinks**: 1 credit per backlink.
 - **Credit balance / Countries / Currencies**: no credits.
 
-The Related, PASF, Domain, URL, Traffic, and Backlink endpoints require a **Gold or Platinum** plan per the API docs. If your subscription or credit balance does not permit a call, the API returns `402` and the tool surfaces a clear message.
+Since June 2025 **every API method works on all paid plans** (Bronze, Silver, Gold, Platinum). Your plan only caps how many results a single domain/URL keyword pull returns: top 1,000 (Bronze), 2,000 (Silver), 5,000 (Gold), 10,000 (Platinum). A `402` means insufficient credits or an inactive subscription, not a tier restriction; the tool surfaces it clearly.
 
 ## How metrics are attached
 
