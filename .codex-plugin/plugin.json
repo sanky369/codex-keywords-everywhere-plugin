@@ -1,0 +1,24 @@
+{
+  "name": "keywords-everywhere-research",
+  "version": "0.1.0",
+  "description": "Programmatic keyword, niche, positioning, and product growth research using the Keywords Everywhere API.",
+  "author": {
+    "name": "Sanket Dongre"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Keywords Everywhere Research",
+    "shortDescription": "Run keyword-led market and positioning research from Codex.",
+    "longDescription": "A local Codex plugin that wraps the Keywords Everywhere REST API with credit-aware tools for keyword metrics, related queries, niche discovery, product positioning, content clusters, and competitor keyword research.",
+    "developerName": "Sanket Dongre",
+    "category": "Productivity",
+    "capabilities": ["Research", "MCP", "SEO", "Marketing"],
+    "defaultPrompt": [
+      "Find growing niche ideas from these seed topics.",
+      "Research positioning angles for this product.",
+      "Build keyword clusters for a content strategy."
+    ],
+    "brandColor": "#C2504F"
+  },
+  "mcpServers": "./.mcp.json"
+}
