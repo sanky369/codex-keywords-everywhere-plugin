@@ -40,19 +40,27 @@ Classify every meaningful keyword by **intent** (the tools label these as `comme
 **Read-only (no credits, no gate):**
 
 - `ke_get_credit_balance` — remaining account credits. Free. Call before any large run.
+- `ke_get_countries` / `ke_get_currencies` — valid country/currency codes. Free. Use to validate inputs for non-US markets.
 
 **Credit-consuming (require `allowLiveApi: true`):**
 
 | Tool | Use for | Credit cost (per the server) |
 |---|---|---|
 | `ke_get_keyword_metrics` | Exact volume/CPC/competition/trend for a *known* list (≤100 kw) | ~1 credit per keyword |
-| `ke_get_related_keywords` | Expand one seed via Google related queries | up to `num × 2` credits |
-| `ke_get_pasf_keywords` | Expand one seed via People Also Search For | up to `num × 2` credits |
-| `ke_discover_niche_opportunities` | Seeds → scored, clustered niche/idea angles | up to `seeds × ideasPerSeed × 4` |
-| `ke_positioning_research` | Product/audience/competitor → scored intent angles | ~1 credit per generated keyword (≈10 + 3×competitors) |
-| `ke_build_content_clusters` | Seeds → grouped content/SEO clusters | up to `seeds × ideasPerSeed × 4` |
+| `ke_get_related_keywords` | Expand one seed via Google related queries (strings; `enrich:true` adds metrics) | `num × 2` (+`num` if `enrich`) |
+| `ke_get_pasf_keywords` | Expand one seed via People Also Search For (strings; `enrich:true` adds metrics) | `num × 2` (+`num` if `enrich`) |
+| `ke_get_domain_keywords` | Keywords a competitor **domain** ranks for (+ traffic, SERP position) | `num × 2` |
+| `ke_get_url_keywords` | Keywords a specific **URL/page** ranks for | `num × 2` |
+| `ke_get_domain_traffic` / `ke_get_url_traffic` | Traffic + ranking-keyword counts for domains/URLs | 2 per domain/URL |
+| `ke_get_domain_backlinks` / `ke_get_page_backlinks` | Top backlinks (anchor + source) for a domain/page | 1 per backlink |
+| `ke_discover_niche_opportunities` | Seeds → scored, clustered niche/idea angles | `seeds × ideasPerSeed × 4` + up to `maxKeywords` |
+| `ke_positioning_research` | Product/audience/competitor → scored intent angles | ~1 per generated keyword (≈10 + 3×competitors) |
+| `ke_build_content_clusters` | Seeds → grouped content/SEO clusters | `seeds × ideasPerSeed × 4` + up to `maxKeywords` |
+| `ke_analyze_competitor` | Competitor-**domain teardown**: intent, traffic, content gaps | `num × 2` (+up to 100 if `enrich:true`) |
 
-The composite tools (`discover_niche`, `positioning`, `content_clusters`) already expand, enrich, score, intent-tag, and cluster for you — **prefer them** over hand-stitching `related`/`pasf`/`metrics` calls, which costs more and reproduces work the server does.
+**How metrics get attached (important):** related/PASF and domain/URL keyword endpoints return keyword *ideas* (domain/URL also add traffic + SERP position) — **not** volume/CPC/competition. The composite tools (`discover_niche`, `content_clusters`) run a two-step pipeline automatically: expand seeds → then price the deduped ideas via `get_keyword_data`. That second step is why their cost includes `+ maxKeywords`. Prefer the composite tools over hand-stitching `related`/`pasf`/`metrics`, which costs more and repeats work the server already does.
+
+**Plan note:** every endpoint except keyword metrics and the free read-only tools requires a **Gold or Platinum** Keywords Everywhere plan. If the account can't access one, the tool returns a clear `402` — surface that to the user rather than retrying.
 
 ## Credit guardrails (non-negotiable)
 
@@ -60,7 +68,7 @@ Credits are the user's money. Be disciplined:
 
 1. **Default to dry planning.** Without an explicit ask to run live research, do **not** set `allowLiveApi: true`. Lay out the seeds/plan and the estimated credit cost first, then ask to proceed (or proceed if the user clearly said "run it / pull the data / research live").
 2. **Check the balance before any large run.** Call `ke_get_credit_balance` (free) before any run you estimate at **>100 credits**, or whenever the user is on a small plan / unsure of their balance.
-3. **State the estimate before spending.** Before a live composite call, say the expected cost out loud using the formulas above. Example: *"3 seeds × 15 ideas × 4 ≈ up to 180 credits."* Then run.
+3. **State the estimate before spending.** Before a live composite call, say the expected cost out loud using the formulas above, including the metric-pricing step. Example: *"3 seeds × 15 ideas × 4 ≈ up to 180 credits to expand, plus up to 100 credits (`maxKeywords`) to price them ≈ ~280 credits."* Lower `maxKeywords` to cap that second step. Then run.
 4. **Seed small, then expand.** Start with 2–4 sharp seeds and `ideasPerSeed` of 10–15. Read the results, pick the 1–2 cluster directions worth deepening, and only then spend more credits on the winners. Do not fan out 10 seeds × 50 ideas on the first pass.
 5. **Don't re-pull.** Reuse data already returned this session instead of re-running the same expansion. Use `ke_get_keyword_metrics` only to get exact numbers on a *short, curated* shortlist — not to re-scan everything.
 6. **Each composite call returns `credits` and `credits_consumed`** — report what was actually spent and what remains after a live run.
@@ -106,10 +114,11 @@ Goal: the money queries to target in ads, landing pages, and sales pages.
 - Output a ranked buyer-intent shortlist with volume, CPC, competition, and where each should be used (paid search vs. comparison page vs. pricing page).
 
 ### 6. Compare competitor / alternative positioning
-Goal: find and win the switching demand.
-- Tool: `ke_positioning_research` with the real competitors in `competitors`. It generates `product vs competitor`, `competitor alternative`, and `competitor pricing` terms.
-- Read for volume on `[competitor] alternative` and `[competitor] pricing` — these are high-intent switchers actively shopping. CPC shows how contested that demand is.
-- Output the strongest competitor-conquesting angles, the comparison pages worth building, and the differentiation hook the search language implies.
+Goal: find and win the switching demand, and reverse-engineer what already works for rivals.
+- **Demand angle:** `ke_positioning_research` with the real competitors in `competitors`. It generates `product vs competitor`, `competitor alternative`, and `competitor pricing` terms. Read for volume on `[competitor] alternative` and `[competitor] pricing` — high-intent switchers actively shopping; CPC shows how contested that demand is.
+- **Teardown angle:** `ke_analyze_competitor` on a competitor's `domain` to see the keywords actually driving their traffic, ranked by estimated traffic and split into buyer-intent vs. content clusters. Use `enrich: true` when you also need volume/CPC/competition (extra ~1 credit/keyword). For a single high-performing page, use `ke_get_url_keywords`; to size rivals fast, `ke_get_domain_traffic` on several domains at once.
+- **Authority angle (optional):** `ke_get_domain_backlinks` / `ke_get_page_backlinks` to see where a competitor earns links — replicable PR/partnership/citation sources.
+- Output: the strongest competitor-conquesting angles, the comparison/alternative pages worth building, the high-traffic terms they own that you don't (your content gaps), and the differentiation hook the search language implies.
 
 ### 7. Landing page & offer strategy from keyword signals
 Goal: turn intent into copy and packaging.
