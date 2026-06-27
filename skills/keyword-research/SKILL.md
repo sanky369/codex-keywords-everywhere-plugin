@@ -1,57 +1,139 @@
 ---
 name: keyword-research
-description: Use Keywords Everywhere API data for niche discovery, startup idea research, product growth, positioning, SEO, content strategy, and marketing keyword research.
+description: Turn Keywords Everywhere search data into business decisions — niche discovery, startup/idea validation, product positioning, buyer-intent mapping, SEO/content clusters, and competitor angles. Use whenever the user wants keyword-backed evidence for what to build, who to sell to, how to position, or what to publish.
 ---
 
 # Keywords Everywhere Research
 
-Use this skill when the user asks for keyword-led research around:
+This skill exists to convert keyword data into **decisions**, not keyword dumps. Every run should end with a recommendation a founder, marketer, or PM can act on: which niche to chase, whether demand is real, how to position, and what to validate next. A raw table of volumes is a failure mode — always interpret it.
 
-- finding growing niches or startup ideas
-- choosing a business angle
-- product growth and SEO opportunities
-- marketing campaigns or content clusters
-- positioning, ICP, competitor alternatives, or pricing/search-intent analysis
+Use this skill when the user wants keyword-backed answers about:
 
-## Tool Use
+- finding growing niche or startup-idea opportunities
+- validating whether a business/product opportunity has real demand
+- product positioning, ICP selection, and competitor/alternative angles
+- buyer-intent and commercial-intent keyword mapping
+- SEO/content clusters (pillar + supporting topics) and content strategy
+- landing-page, offer, and pricing-page messaging hypotheses
 
-Prefer the plugin MCP tools over manual web search when the user wants keyword data:
+## Mental model (read this first)
 
-- `ke_get_credit_balance`: check remaining API credits.
-- `ke_get_keyword_metrics`: fetch volume, CPC, competition, and trend for known keywords.
-- `ke_get_related_keywords`: expand one seed through Keywords Everywhere related keywords.
-- `ke_get_pasf_keywords`: expand one seed through People Also Search For keywords.
-- `ke_discover_niche_opportunities`: broad niche or idea discovery from seed topics.
-- `ke_positioning_research`: product positioning, alternatives, buyer intent, and audience terms.
-- `ke_build_content_clusters`: SEO/content clusters from seed topics.
+Keyword data is **demand evidence**, not proof of a business. The job is to find search demand that is (a) real, (b) reachable, and (c) commercially meaningful, then translate it into an angle. Hold these interpretations:
 
-Credit-consuming tools require `allowLiveApi: true`. If the user clearly asked to run live keyword research, set it to true. If the user is only asking for a plan, explain the expected credit use before running live calls.
+- **Volume** = how many people search this monthly. High volume = real demand but usually more competition. Low-volume + high-intent long-tail terms are often the *best* startup wedges — narrow, specific, and underserved.
+- **CPC** = what advertisers pay per click. High CPC is a strong proxy for **proven willingness to pay** — money is already changing hands on this query. Buyer-intent gold often sits at moderate volume + high CPC.
+- **Competition (0–1)** = Google Ads **advertiser** competition, **not** organic ranking difficulty. High competition means many advertisers bid (a commercial signal), not that SEO is hard. Never present it as "SEO difficulty."
+- **Trend** = 12 monthly volume points. Rising recent months vs. older months = a growing niche. The tools surface this as `growthSignal` (positive = accelerating demand).
+- **`opportunityScore` (0–100)** = the plugin's heuristic blending volume, CPC, competition, and trend. Treat it as a *prioritization sort*, not truth. Always sanity-check the top scorers by hand.
 
-## Research Defaults
+Classify every meaningful keyword by **intent** (the tools label these as `commercial`, `education`, `audience/service`, `exploration`). Map them to the funnel:
 
-- Default country: `us`
-- Default currency: `usd`
-- Default data source: `cli`
-- Keep seed expansion small first: 10-20 ideas per seed is usually enough to identify direction.
-- Mention that Keywords Everywhere competition is Google Ads advertiser competition, not organic SEO difficulty.
-- Treat scores as prioritization heuristics, not proof of business viability.
+| Tool label | Funnel stage | What it tells you |
+|---|---|---|
+| `commercial` (best, vs, alternative, pricing, tool, software, review) | BOFU — decision | Buyer intent. Money queries. Landing pages, comparison pages, ads. |
+| `audience/service` (for, agency, consultant, service, hire, near) | MOFU — ICP signal | Who the buyer is; verticalization and offer packaging. |
+| `education` (how, what, guide, template, examples, checklist) | TOFU/MOFU — awareness | Content, lead magnets, onboarding, topical authority. |
+| `exploration` (everything else) | unvalidated | Raw demand to narrow before betting on it. |
 
-## Output Shape
+## Tools
 
-For niche discovery, present:
+**Read-only (no credits, no gate):**
 
-1. Top 3-5 opportunity clusters.
-2. Best keywords inside each cluster with volume, CPC, competition, and intent.
-3. Why the cluster might map to a product, service, content engine, or positioning angle.
-4. What to validate next with customer interviews, SERP review, or competitor checks.
+- `ke_get_credit_balance` — remaining account credits. Free. Call before any large run.
 
-For positioning research, present:
+**Credit-consuming (require `allowLiveApi: true`):**
 
-1. Search-intent segments.
-2. High-intent keyword angles.
-3. Messaging/landing-page hypotheses.
-4. Risks where volume is weak, CPC is low, or competition suggests expensive paid demand.
+| Tool | Use for | Credit cost (per the server) |
+|---|---|---|
+| `ke_get_keyword_metrics` | Exact volume/CPC/competition/trend for a *known* list (≤100 kw) | ~1 credit per keyword |
+| `ke_get_related_keywords` | Expand one seed via Google related queries | up to `num × 2` credits |
+| `ke_get_pasf_keywords` | Expand one seed via People Also Search For | up to `num × 2` credits |
+| `ke_discover_niche_opportunities` | Seeds → scored, clustered niche/idea angles | up to `seeds × ideasPerSeed × 4` |
+| `ke_positioning_research` | Product/audience/competitor → scored intent angles | ~1 credit per generated keyword (≈10 + 3×competitors) |
+| `ke_build_content_clusters` | Seeds → grouped content/SEO clusters | up to `seeds × ideasPerSeed × 4` |
 
-## Setup
+The composite tools (`discover_niche`, `positioning`, `content_clusters`) already expand, enrich, score, intent-tag, and cluster for you — **prefer them** over hand-stitching `related`/`pasf`/`metrics` calls, which costs more and reproduces work the server does.
 
-The MCP server reads `KEYWORDS_EVERYWHERE_API_KEY` from the environment. The Keywords Everywhere API uses the same key as the browser extension.
+## Credit guardrails (non-negotiable)
+
+Credits are the user's money. Be disciplined:
+
+1. **Default to dry planning.** Without an explicit ask to run live research, do **not** set `allowLiveApi: true`. Lay out the seeds/plan and the estimated credit cost first, then ask to proceed (or proceed if the user clearly said "run it / pull the data / research live").
+2. **Check the balance before any large run.** Call `ke_get_credit_balance` (free) before any run you estimate at **>100 credits**, or whenever the user is on a small plan / unsure of their balance.
+3. **State the estimate before spending.** Before a live composite call, say the expected cost out loud using the formulas above. Example: *"3 seeds × 15 ideas × 4 ≈ up to 180 credits."* Then run.
+4. **Seed small, then expand.** Start with 2–4 sharp seeds and `ideasPerSeed` of 10–15. Read the results, pick the 1–2 cluster directions worth deepening, and only then spend more credits on the winners. Do not fan out 10 seeds × 50 ideas on the first pass.
+5. **Don't re-pull.** Reuse data already returned this session instead of re-running the same expansion. Use `ke_get_keyword_metrics` only to get exact numbers on a *short, curated* shortlist — not to re-scan everything.
+6. **Each composite call returns `credits` and `credits_consumed`** — report what was actually spent and what remains after a live run.
+
+## Default workflow
+
+1. **Clarify the decision.** What is the user actually trying to decide (build / who to target / how to position / what to publish)? Pick the matching workflow below.
+2. **Pick seeds.** 2–4 specific seeds beat one vague one. Prefer the buyer's language over internal jargon ("invoice software for plumbers", not "vertical SaaS billing").
+3. **Estimate + gate.** State the credit estimate. Check balance if large. Run with `allowLiveApi: true` only when research is clearly wanted.
+4. **Interpret, don't dump.** Sort by `opportunityScore`, then read the actual keywords. Separate buyer-intent (`commercial`) from awareness (`education`). Note growth (`growthSignal > 0`) and willingness-to-pay (high CPC).
+5. **Deliver the structured output** (see contract below) with a clear recommendation and next validation steps.
+
+## Workflows
+
+### 1. Find growing niche ideas
+Goal: surface under-served, growing demand pockets.
+- Tool: `ke_discover_niche_opportunities` with 2–4 seeds, `ideasPerSeed` 12–15, `minVolume` ~100, `maxCompetition` ~0.75.
+- Read for: clusters with **rising `growthSignal`** + meaningful volume + non-saturated competition. A growing trend on a specific long-tail term is the strongest "new niche" signal.
+- Output a few candidate niches, each with the product/service shape it implies and why the demand looks durable (not a fad spike).
+
+### 2. Validate a startup/business opportunity
+Goal: is there real, monetizable demand — or is this a solution looking for a problem?
+- Tools: `ke_positioning_research` (product + audience + known competitors) and/or `ke_get_keyword_metrics` on a hand-picked list of the exact problem/solution queries you'd expect buyers to use.
+- Demand is **validated** when you see: searched problem language (people name the pain), `commercial`-intent terms with non-trivial volume, and **CPC > ~$1–2** (advertisers paying = market exists). Competitor-named queries (`X alternative`, `X pricing`) prove an active market.
+- Demand is **weak/risky** when: near-zero volume on core terms, only `exploration` intent, or CPC ≈ $0 (no one monetizes it). Say so plainly — a clear "the data doesn't support this yet" is a valuable answer.
+
+### 3. Research product positioning
+Goal: how to frame the product and against whom.
+- Tool: `ke_positioning_research` with `product`, `audience`, and `competitors`.
+- Read the `best_angles` and clusters: `commercial` angles → headline/landing-page claims; `audience/service` angles → which vertical/ICP to lead with; competitor `vs`/`alternative` terms → the switching story.
+- Output 2–3 positioning hypotheses (each: who it's for, the wedge, the against-whom) tied to the keyword evidence.
+
+### 4. Build content/SEO clusters
+Goal: a pillar + supporting topic plan that builds topical authority.
+- Tool: `ke_build_content_clusters` with 4–8 seeds around the topic.
+- Shape each cluster as **pillar page + cluster posts**, and map posts to the funnel: `education` → TOFU/MOFU awareness; `commercial` → BOFU comparison/decision pages. Lead the cluster with the highest-volume head term as the pillar; use long-tail `education` terms as supporting posts.
+- Output clusters with the pillar topic, 5–10 supporting article angles, target intent per piece, and the 1–2 BOFU pieces that should carry the conversion.
+
+### 5. Identify buyer-intent keywords
+Goal: the money queries to target in ads, landing pages, and sales pages.
+- Tools: `ke_discover_niche_opportunities` or `ke_positioning_research`, then filter to `intent: commercial`.
+- Prioritize terms carrying buyer signals: `pricing`, `cost`, `best`, `top`, `vs`, `alternative`, `review`, `software/tool/platform`, `buy/hire/book/demo/trial`. Rank by CPC and `opportunityScore` (high CPC = proven willingness to pay).
+- Output a ranked buyer-intent shortlist with volume, CPC, competition, and where each should be used (paid search vs. comparison page vs. pricing page).
+
+### 6. Compare competitor / alternative positioning
+Goal: find and win the switching demand.
+- Tool: `ke_positioning_research` with the real competitors in `competitors`. It generates `product vs competitor`, `competitor alternative`, and `competitor pricing` terms.
+- Read for volume on `[competitor] alternative` and `[competitor] pricing` — these are high-intent switchers actively shopping. CPC shows how contested that demand is.
+- Output the strongest competitor-conquesting angles, the comparison pages worth building, and the differentiation hook the search language implies.
+
+### 7. Landing page & offer strategy from keyword signals
+Goal: turn intent into copy and packaging.
+- Source data from any workflow above; focus on `commercial` and `audience/service` terms.
+- Translate: `commercial` head terms → H1/value-prop and ad headlines; `audience/service` terms → who-it's-for line and vertical packaging; high-CPC terms → the offer worth charging for; `education` terms → supporting proof, FAQ, and lead magnets.
+- Output concrete copy hypotheses (headline, subhead, primary CTA, one objection to handle) each tied to specific keyword evidence, plus a pricing-page note where `pricing`/`cost` demand is strong.
+
+## Output contract
+
+Structure every substantive result like this (compress for small asks):
+
+1. **Top opportunities** — 3–5 ranked picks (niche / angle / cluster), each one line on why it's worth attention.
+2. **Keyword evidence** — the specific supporting keywords with **volume · CPC · competition** (and `growthSignal`/trend where it matters). Show the actual numbers.
+3. **Metric interpretation** — what the numbers mean here: is demand real, growing, monetized, contested? Flag thin or misleading signals.
+4. **Intent classification** — which terms are buyer-intent (`commercial`) vs. awareness (`education`) vs. audience (`audience/service`).
+5. **Business angle** — the product/service/content/offer move each opportunity implies.
+6. **Positioning hypothesis** — who it's for, the wedge, and against whom (when relevant).
+7. **Next validation steps** — what to confirm beyond keywords (customer interviews, SERP/AI-overview review, competitor teardown, a smoke-test landing page). Keyword data narrows the bet; it does not place it.
+8. **Credits** — for live runs, report `credits_consumed` this run and the remaining balance.
+
+## Defaults & honesty
+
+- Defaults: `country: us`, `currency: usd`, `dataSource: cli` (blends clickstream + Google Keyword Planner). Use `dataSource: gkp` for Google Keyword Planner numbers only; switch `country`/`currency` for non-US markets.
+- `opportunityScore` and `growthSignal` are heuristics computed by this plugin, not Keywords Everywhere fields — describe them as prioritization aids, never as authoritative metrics.
+- Competition is advertiser competition, not SEO difficulty — never conflate the two.
+- Don't invent volumes, CPCs, or "verified demand." If `allowLiveApi` wasn't set, you have no live numbers — say what you'd run and what it would cost, and stop there.
+- Setup: the MCP server reads `KEYWORDS_EVERYWHERE_API_KEY` from the environment (same key as the Keywords Everywhere browser extension). If a call errors about a missing key, tell the user to export it before starting Codex.
